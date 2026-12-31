@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>工作台模板</title>
+<style>
+/* ════════════════════════════════════════════════════════════
+   CSS 区块 0：设计变量（温暖清爽风）
+   给模型：换主题只改这里的变量值，其余样式自动跟随。
+   ════════════════════════════════════════════════════════════ */
+:root {
+  --bg: #f6efe3;          /* 暖色背景 */
+  --card: #fffdf7;        /* 卡片底色 */
+  --ink: #453a2d;         /* 主文字（暖棕） */
+  --muted: #a08e77;       /* 次要文字 */
+  --line: #eddfc8;        /* 描边 */
+  --soft: #faf4e8;        /* 浅色块底 */
+  --accent: #df7a3c;      /* 主强调色（暖橙） */
+  --accent-deep: #c7662c;
+  --ok: #55804f;
+  --err: #c05545;
+  --warn: #a97622;
+  --radius: 16px;         /* 卡片圆角 */
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; padding: 0; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+.wrap {
+  max-width: 720px; margin: 0 auto;
+  padding: 24px 16px 48px;
+  display: flex; flex-direction: column; gap: 16px;
+}
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 20px;
+  box-shadow: 0 2px 10px rgba(160, 120, 70, .06);
+}
+.card h2 { margin: 0 0 14px; font-size: 16px; }
+.count { color: var(--muted); font-weight: normal; font-size: 13px; }
+
+/* ══ CSS 区块 1：标题区 ══ */
+.header { display: flex; flex-direction: column; gap: 4px; }
+.header h1 { margin: 0; font-size: 24px; letter-spacing: .5px; }
+.header .subtitle { margin: 0; color: var(--muted); font-size: 13px; }
+
+/* ══ CSS 区块 2：状态提示条（保存成功/失败/冲突） ══ */
+.status-bar {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 10px; margin-top: 12px; padding: 9px 12px;
+  border-radius: 10px; font-size: 13px;
+}
+.status-bar.ok    { background: #edf3e8; color: var(--ok); }
+.status-bar.error { background: #f9e9e5; color: var(--err); }
+.status-bar.warn  { background: #f7eeda; color: var(--warn); }
+.status-action {
+  border: none; background: rgba(255, 255, 255, .7); color: inherit;
+  border-radius: 8px; padding: 4px 10px; font-size: 13px; cursor: pointer;
+}
+
+/* ══ CSS 区块 3：记录列表 ══ */
+.record-form { display: flex; gap: 8px; margin-bottom: 14px; }
+.record-input {
+  flex: 1; min-width: 0;
+  border: 1px solid var(--line); border-radius: 10px;
+  padding: 9px 12px; font-size: 14px; background: #fff; color: inherit;
+}
+.record-list {
+  list-style: none; margin: 0; padding: 0;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.record-list li {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 10px; background: var(--soft); border-radius: 10px; padding: 9px 12px;
+}
+.record-text { word-break: break-word; }
+.empty {
+  border: 1.5px dashed var(--line); border-radius: 12px;
+  padding: 26px 16px; text-align: center;
+  color: var(--muted); font-size: 14px;
+}
+
+/* ══ CSS 区块 4：分析区 ══ */
+.prompt {
+  width: 100%; border: 1px solid var(--line); border-radius: 10px;
+  padding: 10px 12px; font-size: 14px; font-family: inherit;
+  background: #fff; color: inherit; resize: vertical;
+}
+.btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.agent-status { margin: 12px 0 0; font-size: 13px; color: var(--muted); }
+.agent-status.ok    { color: var(--ok); }
+.agent-status.error { color: var(--err); }
+.agent-status.warn  { color: var(--warn); }
+.agent-result {
+  margin-top: 10px; background: var(--soft); border-radius: 10px;
+  padding: 12px; font-size: 14px;
+  white-space: pre-wrap; word-break: break-word;
+}
+
+/* ══ CSS 区块 5：按钮 ══ */
+.btn {
+  border: none; border-radius: 10px; padding: 9px 16px;
+  font-size: 14px; cursor: pointer;
+  background: var(--soft); color: var(--ink);
+  transition: background .15s, opacity .15s;
+}
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn-accent { background: var(--accent); color: #fff; }
+.btn-accent:hover:not(:disabled) { background: var(--accent-deep); }
+.btn-del { background: transparent; color: var(--err); padding: 4px 8px; font-size: 13px; }
+.btn-del:hover { background: #f9e9e5; }
+.btn:focus-visible, .status-action:focus-visible,
+.record-input:focus-visible, .prompt:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+
+/* ══ CSS 区块 6：手机窄屏自适应 ══ */
+@media (max-width: 480px) {
+  .wrap { padding: 16px 12px 40px; }
+  .card { padding: 16px; }
+  .header h1 { font-size: 20px; }
+  .btn-row .btn { flex: 1; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ══ 区块 1：标题区 ══
+       给模型：照抄本区块；改 h1 文案即可，副标题由 JS 填入日期。 -->
+  <header class="card header">
+    <h1 id="appTitle">我的工作台</h1>
+    <p class="subtitle" id="appSubtitle"></p>
+    <!-- 状态提示条：保存成功 / 保存失败 / 冲突刷新 都显示在这里，默认隐藏 -->
+    <div class="status-bar" id="statusBar" hidden>
+      <span id="statusText"></span>
+      <button type="button" class="status-action" id="statusAction" hidden></button>
+    </div>
+  </header>
+
+  <!-- ══ 区块 2：记录列表 ══
+       给模型：照抄本区块；改「记录」名称、placeholder、记录字段。
+       数据整体存于 data 对象，随 save() 持久化到服务端。 -->
+  <section class="card">
+    <h2>记录 <span class="count" id="recordCount"></span></h2>
+    <form class="record-form" id="recordForm">
+      <input class="record-input" id="recordInput" type="text"
+             placeholder="输入一条记录，回车添加" maxlength="200" autocomplete="off">
+      <button class="btn btn-accent" type="submit">添加</button>
+    </form>
+    <ul class="record-list" id="recordList" hidden></ul>
+    <div class="empty" id="emptyState">还没有记录，添加第一条吧</div>
+  </section>
+
+  <!-- ══ 区块 3：分析区 ══
+       「小 s」是占位名。给模型：照抄后改成你的业务名，
+       并替换 buildContext() 里的上下文内容（如 connector 数据）。 -->
+  <section class="card">
+    <h2>小 s 分析</h2>
+    <textarea class="prompt" id="promptInput" rows="2"
+              placeholder="输入要分析的问题…"></textarea>
+    <div class="btn-row">
+      <button class="btn btn-accent" id="runBtn" type="button">运行</button>
+      <button class="btn" id="stopBtn" type="button" disabled>停止</button>
+      <button class="btn" id="restoreBtn" type="button" hidden>恢复</button>
+    </div>
+    <p class="agent-status" id="agentStatus" hidden></p>
+    <div class="agent-result" id="agentResult" hidden></div>
+  </section>
+
+  <!-- ══ 区块 4：宿主接口速查（纯注释，无 UI）══
+       给模型：按需接入以下接口，接入方式见 JS 区块 4/5 的示例。
+       - await suiseek.connector(name, args)  只读连接器，拉取外部数据
+       - await suiseek.schedule(command)      创建定时任务
+       - await suiseek.agent.list()           查看历史任务
+       新业务数据请加入 data 对象，随 save() 整体持久化。 -->
+
+</div>
+
+<script>
+/* ════════════════════════════════════════════════════════════
+   suiseek 工作台模板 · 单文件（UTF-8 / 内联 CSS / 原生 JS）
+   硬约束：无外链、无 localStorage；外部文本一律 textContent 注入。
+   宿主注入 window.suiseek，接口约定：
+     load()                              同步读服务端 JSON，首次为 null
+     save(value) -> Promise              保存整个 JSON，上限 64KiB；冲突会 reject
+     agent.run({prompt, context, requestId}) -> Promise<任务>
+     agent.status(id) -> Promise         {status: running|succeeded|failed|cancelled, answer?, error?}
+     agent.stop(id) / agent.list()
+     connector(name, args) -> Promise    只读连接器
+     schedule(command) -> Promise        定时任务
+   ════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+
+  var api = window.suiseek;
+
+  /* ══ JS 区块 0：元素索引与全局状态 ══ */
+  function $(id) { return document.getElementById(id); }
+  var statusBar     = $('statusBar');
+  var statusText    = $('statusText');
+  var statusAction  = $('statusAction');
+  var appSubtitle   = $('appSubtitle');
+  var recordForm    = $('recordForm');
+  var recordInput   = $('recordInput');
+  var recordList    = $('recordList');
+  var recordCount   = $('recordCount');
+  var emptyState    = $('emptyState');
+  var promptInput   = $('promptInput');
+  var runBtn        = $('runBtn');
+  var stopBtn       = $('stopBtn');
+  var restoreBtn    = $('restoreBtn');
+  var agentStatus   = $('agentStatus');
+  var agentResult   = $('agentResult');
+
+  var POLL_INTERVAL_MS = 2000;          // 轮询间隔：2 秒
+  var POLL_TIMEOUT_MS  = 5 * 60 * 1000; // 轮询上限：5 分钟，超时给出提示
+
+  var data = { records: [] }; // 整个工作台 JSON，save() 时整体写入
+  var currentTaskId = null;   // 当前 agent 任务 id
+  var pollTimer = null;
+  var pollStartedAt = 0;
+  var statusHideTimer = null;
+
+  /* ══ JS 区块 1：状态提示条（保存成功/失败/冲突刷新共用）══
+     给模型：照抄；showStatus(kind, text, action) 三种 kind：ok/error/warn */
+  function showStatus(kind, text, action) {
+    clearTimeout(statusHideTimer);
+    statusBar.className = 'status-bar ' + kind;
+    statusBar.hidden = false;
+    statusText.textContent = text; // 一律 textContent
+    if (action) {
+      statusAction.hidden = false;
+      statusAction.textContent = action.label;
+      statusAction.onclick = action.fn;
+    } else {
+      statusAction.hidden = true;
+      statusAction.onclick = null;
+    }
+  }
+  function hideStatus() { statusBar.hidden = true; }
+  function showSavedAndAutoHide() {
+    showStatus('ok', '已保存');
+    statusHideTimer = setTimeout(hideStatus, 2500); // 成功提示 2.5 秒后自动隐藏
+  }
+
+  /* ══ JS 区块 2：数据持久化（load/save + 64KiB 上限 + 冲突处理）══
+     给模型：照抄；业务字段增加后无需改动，只要都在 data 里 */
+  function byteLength(str) { return new TextEncoder().encode(str).length; }
+
+  function errorMessage(err) {
+    return String((err && err.message) || err || '未知错误');
+  }
+
+  function isConflictError(err) {
+    var tag = String((err && (err.code || err.name)) || '');
+    var msg = String((err && err.message) || err || '');
+    return /conflict/i.test(tag) || /冲突|已被修改|已被更新/.test(msg);
+  }
+
+  function normalize(value) {
+    var d = (value && typeof value === 'object' && !Array.isArray(value)) ? value : {};
+    if (!Array.isArray(d.records)) d.records = [];
+    return d;
+  }
+
+  function persist() {
+    if (!api || typeof api.save !== 'function') {
+      showStatus('error', '宿主接口不可用，无法保存');
+      return;
+    }
+    var json = JSON.stringify(data);
+    var bytes = byteLength(json);
+    if (bytes > 64 * 1024) {
+      showStatus('error', '数据已达 ' + Math.ceil(bytes / 1024) + 'KiB，超过 64KiB 上限，请先删减内容');
+      return;
+    }
+    api.save(data).then(function () {
+      showSavedAndAutoHide();
+    }).catch(function (err) {
+      if (isConflictError(err)) {
+        // 冲突：提供「刷新」按钮，用服务器数据覆盖本地
+        showStatus('warn', '保存冲突：服务器数据已变化', { label: '刷新', fn: reloadFromServer });
+      } else {
+        showStatus('error', '保存失败：' + errorMessage(err));
+      }
+    });
+  }
+
+  // 冲突后手动刷新：用服务器数据覆盖本地（本地未保存的修改会丢失）
+  function reloadFromServer() {
+    try {
+      data = normalize(api.load());
+      renderRecords();
+      showStatus('ok', '已加载服务器最新数据');
+      statusHideTimer = setTimeout(hideStatus, 2500);
+    } catch (err) {
+      showStatus('error', '刷新失败：' + errorMessage(err));
+    }
+  }
+
+  /* ══ JS 区块 3：记录列表（新增/删除 + 渲染 + 空状态）══
+     给模型：照抄；改字段名（text/createdAt）与按钮文案 */
+  function makeId() {
+    return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+  }
+
+  function renderRecords() {
+    recordList.textContent = ''; // 清空列表（不用 innerHTML）
+    var has = data.records.length > 0;
+    recordList.hidden = !has;
+    emptyState.hidden = has;
+    recordCount.textContent = has ? '（' + data.records.length + '）' : '';
+    data.records.forEach(function (rec) {
+      var li = document.createElement('li');
+      var span = document.createElement('span');
+      span.className = 'record-text';
+      span.textContent = rec.text; // 用户输入一律 textContent，防注入
+      var del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'btn btn-del';
+      del.textContent = '删除';
+      del.setAttribute('data-del', rec.id);
+      li.appendChild(span);
+      li.appendChild(del);
+      recordList.appendChild(li);
+    });
+  }
+
+  recordForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var text = recordInput.value.trim();
+    if (!text) { recordInput.focus(); return; }
+    data.records.push({ id: makeId(), text: text, createdAt: Date.now() });
+    recordInput.value = '';
+    renderRecords();
+    persist();
+  });
+
+  // 删除：事件委托，点「删除」按钮按 data-del 匹配 id
+  recordList.addEventListener('click', function (e) {
+    var btn = e.target.closest ? e.target.closest('button[data-del]') : null;
+    if (!btn) return;
+    var id = btn.getAttribute('data-del');
+    data.records = data.records.filter(function (r) { return r.id !== id; });
+    renderRecords();
+    persist();
+  });
+
+  /* ══ JS 区块 4：分析区（agent.run + 2 秒轮询 + 5 分钟超时 + 停止 + 拒绝授权恢复）══
+     给模型：照抄；改 buildContext() 的上下文来源与区块标题 */
+  function makeRequestId() {
+    return 'req-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+  }
+
+  function buildContext() {
+    // 传给 agent 的上下文：这里用标题和现有记录；模型可换成 connector 数据等
+    return { title: document.title, records: data.records };
+  }
+
+  function setAgentStatus(kind, text) {
+    agentStatus.className = 'agent-status' + (kind ? ' ' + kind : '');
+    agentStatus.textContent = text; // 一律 textContent
+    agentStatus.hidden = !text;
+  }
+
+  function showResult(text) {
+    agentResult.textContent = text; // 结果一律 textContent 显示，不用 innerHTML
+    agentResult.hidden = !text;
+  }
+
+  function isPermissionDenied(err) {
+    var tag = String((err && (err.code || err.name)) || '');
+    var msg = String((err && err.message) || err || '');
+    return /denied|reject|forbidden|permission|unauthorized/i.test(tag) ||
+           /拒绝|授权|未授权/.test(msg);
+  }
+
+  function setRunningUI(running) {
+    runBtn.disabled = running;
+    stopBtn.disabled = !running;
+  }
+
+  function runAnalysis() {
+    if (!api || !api.agent || typeof api.agent.run !== 'function') {
+      setAgentStatus('error', '宿主 agent 接口不可用');
+      return;
+    }
+    var prompt = promptInput.value.trim();
+    if (!prompt) { setAgentStatus('warn', '先输入要分析的问题'); return; }
+    restoreBtn.hidden = true;
+    showResult('');
+    setAgentStatus('', '正在启动分析…');
+    setRunningUI(true);
+    api.agent.run({
+      prompt: prompt,
+      context: buildContext(),
+      requestId: makeRequestId() // 唯一 id，宿主可用于去重/追踪
+    }).then(function (task) {
+      currentTaskId = (task && (task.id || task.taskId)) || null;
+      if (!currentTaskId) throw new Error('agent.run 未返回任务 id');
+      pollStartedAt = Date.now();
+      setAgentStatus('', '分析中…');
+      schedulePoll();
+    }).catch(function (err) {
+      setRunningUI(false);
+      currentTaskId = null;
+      if (isPermissionDenied(err)) {
+        // 用户拒绝授权：输入保留不清空，显示「恢复」按钮
+        restoreBtn.hidden = false;
+        setAgentStatus('warn', '你拒绝了本次授权。输入已保留，点「恢复」可重新运行。');
+      } else {
+        setAgentStatus('error', '启动失败：' + errorMessage(err));
+      }
+    });
+  }
+
+  function schedulePoll() {
+    clearTimeout(pollTimer);
+    pollTimer = setTimeout(pollOnce, POLL_INTERVAL_MS); // 每 2 秒查一次状态
+  }
+
+  function pollOnce() {
+    api.agent.status(currentTaskId).then(function (st) {
+      var state = st && st.status;
+      if (state === 'succeeded') {
+        finishTask();
+        showResult(st.answer || '（分析完成，但没有返回内容）');
+        setAgentStatus('ok', '分析完成');
+        setRunningUI(false);
+        return;
+      }
+      if (state === 'failed') {
+        finishTask();
+        showResult(st.error || '未知错误');
+        setAgentStatus('error', '分析失败');
+        setRunningUI(false);
+        return;
+      }
+      if (state === 'cancelled') {
+        finishTask();
+        setAgentStatus('', '任务已取消');
+        setRunningUI(false);
+        return;
+      }
+      // 仍是 running：检查是否已超过 5 分钟
+      if (Date.now() - pollStartedAt > POLL_TIMEOUT_MS) {
+        // 超时：停止轮询但保留任务 id，「停止」仍可取消后台任务
+        clearTimeout(pollTimer);
+        pollTimer = null;
+        runBtn.disabled = true;
+        stopBtn.disabled = false;
+        setAgentStatus('warn', '分析超时：已轮询 5 分钟仍未完成。任务可能仍在后台运行，可点「停止」取消。');
+        return;
+      }
+      schedulePoll();
+    }).catch(function (err) {
+      finishTask();
+      setAgentStatus('error', '查询任务状态失败：' + errorMessage(err));
+      setRunningUI(false);
+    });
+  }
+
+  function finishTask() {
+    clearTimeout(pollTimer);
+    pollTimer = null;
+    currentTaskId = null;
+  }
+
+  function stopAnalysis() {
+    if (!currentTaskId) return;
+    stopBtn.disabled = true;
+    var id = currentTaskId;
+    var done = function () {
+      if (currentTaskId === id) finishTask();
+      setAgentStatus('', '已停止');
+      setRunningUI(false);
+    };
+    if (api.agent.stop) {
+      api.agent.stop(id).then(done).catch(done); // 停止失败也不阻断界面
+    } else {
+      done();
+    }
+  }
+
+  runBtn.addEventListener('click', runAnalysis);
+  stopBtn.addEventListener('click', stopAnalysis);
+  restoreBtn.addEventListener('click', function () {
+    // 拒绝授权后的「恢复」：输入框内容一直保留，直接恢复可用状态
+    restoreBtn.hidden = true;
+    setAgentStatus('', '');
+    setRunningUI(false);
+    promptInput.focus();
+  });
+
+  /* ══ JS 区块 5：启动（load 首次为 null → 默认值）══
+     给模型：照抄；新增区块的初始化逻辑也放这里 */
+  function init() {
+    if (!api || typeof api.load !== 'function') {
+      showStatus('error', '宿主未注入 window.suiseek，无法加载数据');
+      runBtn.disabled = true;
+      return;
+    }
+    try {
+      data = normalize(api.load()); // 同步读取；首次为 null → 空数据
+    } catch (err) {
+      data = { records: [] };
+      showStatus('error', '读取服务端数据失败：' + errorMessage(err));
+    }
+    appSubtitle.textContent = new Date().toLocaleDateString('zh-CN', {
+      year: 'numeric', month: 'long', day: 'numeric', weekday: 'long'
+    });
+    renderRecords();
+
+    /* ── 按需接入示例（本模板未使用，模型照抄到 init 或事件里）──
+       var rows = await api.connector('weather', { city: '杭州' }); // 只读连接器
+       await api.schedule('每天 8 点提醒我喝水');                     // 定时任务
+       var tasks = await api.agent.list();                           // 历史任务
+    */
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
