@@ -1,0 +1,993 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>多部门管理台</title>
+<style>
+/* ════════════════════════════════════════════════════════════
+   CSS 区块 0：设计变量（温暖清爽风，换主题只改这里）
+   ════════════════════════════════════════════════════════════ */
+:root {
+  --bg: #f6efe3;
+  --card: #fffdf7;
+  --ink: #453a2d;
+  --muted: #a08e77;
+  --line: #eddfc8;
+  --soft: #faf4e8;
+  --accent: #df7a3c;
+  --accent-deep: #c7662c;
+  --ok: #55804f;
+  --err: #c05545;
+  --warn: #a97622;
+  --radius: 16px;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; padding: 0; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+.wrap {
+  max-width: 720px; margin: 0 auto;
+  padding: 24px 16px 48px;
+  display: flex; flex-direction: column; gap: 16px;
+}
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 20px;
+  box-shadow: 0 2px 10px rgba(160, 120, 70, .06);
+}
+.card h2 { margin: 0 0 14px; font-size: 16px; }
+.count { color: var(--muted); font-weight: normal; font-size: 13px; }
+.hint { margin: 8px 0 0; font-size: 13px; color: var(--warn); }
+
+/* ══ CSS 区块 1：标题区 ══ */
+.header { display: flex; flex-direction: column; gap: 4px; }
+.header h1 { margin: 0; font-size: 24px; letter-spacing: .5px; }
+.header .subtitle { margin: 0; color: var(--muted); font-size: 13px; }
+
+/* ══ CSS 区块 2：状态提示条 ══ */
+.status-bar {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 10px; margin-top: 12px; padding: 9px 12px;
+  border-radius: 10px; font-size: 13px;
+}
+.status-bar.ok    { background: #edf3e8; color: var(--ok); }
+.status-bar.error { background: #f9e9e5; color: var(--err); }
+.status-bar.warn  { background: #f7eeda; color: var(--warn); }
+.status-action {
+  border: none; background: rgba(255, 255, 255, .7); color: inherit;
+  border-radius: 8px; padding: 4px 10px; font-size: 13px; cursor: pointer;
+}
+
+/* ══ CSS 区块 3：总览统计 ══ */
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.stat {
+  background: var(--soft); border-radius: 12px;
+  padding: 12px 8px; text-align: center;
+  display: flex; flex-direction: column; gap: 2px;
+}
+.stat-num { font-size: 22px; font-weight: 600; color: var(--accent-deep); }
+.stat-label { font-size: 12px; color: var(--muted); }
+
+/* ══ CSS 区块 4：部门区 ══ */
+.dept-form, .task-form {
+  display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px;
+}
+.dept-form input, .task-form input, .task-form select, .dept-filter {
+  border: 1px solid var(--line); border-radius: 10px;
+  padding: 9px 12px; font-size: 14px; background: #fff; color: inherit;
+  min-width: 0; font-family: inherit;
+}
+.dept-form input { flex: 1 1 100px; }
+.dept-form input[type="number"] { flex: 0 1 90px; }
+.task-form input[type="text"] { flex: 2 1 160px; }
+.task-form select { flex: 1 1 110px; }
+.task-form input[type="text"], .task-form input[type="date"] { flex: 1 1 120px; }
+.dept-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.dept-card {
+  background: var(--soft); border: 1px solid var(--line);
+  border-radius: 12px; padding: 14px;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.dept-card h3 { margin: 0; font-size: 15px; word-break: break-word; }
+.dept-meta { font-size: 13px; color: var(--muted); }
+.bar {
+  height: 8px; border-radius: 99px; background: #efe4cf; overflow: hidden;
+}
+.bar-fill { height: 100%; border-radius: 99px; background: var(--accent); }
+.dept-prog-text { font-size: 12px; color: var(--muted); }
+.dept-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.dept-agent-status { margin: 0; font-size: 13px; color: var(--muted); }
+.dept-agent-status.ok    { color: var(--ok); }
+.dept-agent-status.error { color: var(--err); }
+.dept-agent-status.warn  { color: var(--warn); }
+.dept-agent-result {
+  background: #fff; border: 1px solid var(--line); border-radius: 10px;
+  padding: 10px 12px; font-size: 13px;
+  white-space: pre-wrap; word-break: break-word;
+}
+
+/* ══ CSS 区块 5：任务看板 ══ */
+.board-toolbar {
+  display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
+  font-size: 13px; color: var(--muted);
+}
+.board-toolbar select { flex: 0 1 200px; }
+.board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.board-col {
+  background: var(--soft); border-radius: 12px; padding: 12px;
+  display: flex; flex-direction: column; gap: 8px; min-width: 0;
+}
+.board-col h3 { margin: 0; font-size: 14px; }
+.task-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.task-item {
+  background: #fff; border: 1px solid var(--line); border-radius: 10px;
+  padding: 9px 10px; display: flex; flex-direction: column; gap: 6px;
+}
+.task-title { font-size: 14px; word-break: break-word; }
+.task-meta { font-size: 12px; color: var(--muted); word-break: break-word; }
+.task-due.overdue { color: var(--err); }
+.task-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.col-empty {
+  border: 1.5px dashed var(--line); border-radius: 10px;
+  padding: 14px 8px; text-align: center; font-size: 13px; color: var(--muted);
+}
+.empty {
+  border: 1.5px dashed var(--line); border-radius: 12px;
+  padding: 26px 16px; text-align: center;
+  color: var(--muted); font-size: 14px;
+}
+
+/* ══ CSS 区块 6：按钮 ══ */
+.btn {
+  border: none; border-radius: 10px; padding: 9px 16px;
+  font-size: 14px; cursor: pointer;
+  background: var(--soft); color: var(--ink);
+  transition: background .15s, opacity .15s;
+}
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn-accent { background: var(--accent); color: #fff; }
+.btn-accent:hover:not(:disabled) { background: var(--accent-deep); }
+.btn-sm { padding: 5px 10px; font-size: 13px; }
+.btn-del { background: transparent; color: var(--err); }
+.btn-del:hover { background: #f9e9e5; }
+.btn:focus-visible, .status-action:focus-visible,
+.dept-form input:focus-visible, .task-form input:focus-visible,
+.task-form select:focus-visible, .board-toolbar select:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+
+/* ══ CSS 区块 7：手机窄屏自适应 ══ */
+@media (max-width: 480px) {
+  .wrap { padding: 16px 12px 40px; }
+  .card { padding: 16px; }
+  .header h1 { font-size: 20px; }
+  .stats { grid-template-columns: 1fr 1fr; }
+  .dept-grid { grid-template-columns: 1fr; }
+  .board { grid-template-columns: 1fr; }
+  .task-actions .btn { flex: 1; }
+  .dept-actions .btn { flex: 1; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ══ 区块 1：标题区 ══ -->
+  <header class="card header">
+    <h1>多部门管理台</h1>
+    <p class="subtitle" id="appSubtitle">数据随你的账号保存在服务端</p>
+    <div class="status-bar" id="statusBar" hidden>
+      <span id="statusText"></span>
+      <button type="button" class="status-action" id="statusAction" hidden></button>
+    </div>
+  </header>
+
+  <!-- ══ 区块 2：总览统计 ══ -->
+  <section class="card">
+    <h2>总览</h2>
+    <div class="stats">
+      <div class="stat"><span class="stat-num" id="statDepts">0</span><span class="stat-label">部门数</span></div>
+      <div class="stat"><span class="stat-num" id="statTasks">0</span><span class="stat-label">任务总数</span></div>
+      <div class="stat"><span class="stat-num" id="statRate">—</span><span class="stat-label">完成率</span></div>
+      <div class="stat"><span class="stat-num" id="statOverdue">0</span><span class="stat-label">逾期数</span></div>
+    </div>
+  </section>
+
+  <!-- ══ 区块 3：部门区 ══ -->
+  <section class="card">
+    <h2>部门 <span class="count" id="deptCount"></span></h2>
+    <form class="dept-form" id="deptForm">
+      <input id="deptName" type="text" placeholder="部门名称（必填）" maxlength="40" autocomplete="off">
+      <input id="deptOwner" type="text" placeholder="负责人" maxlength="20" autocomplete="off">
+      <input id="deptMembers" type="number" min="0" max="9999" step="1" placeholder="成员数">
+      <button class="btn btn-accent" type="submit">新增部门</button>
+    </form>
+    <div class="dept-grid" id="deptList" hidden></div>
+    <div class="empty" id="deptEmpty">还没有部门，先在上方添加第一个吧（如：产品 / 研发 / 运营 / 财务）</div>
+  </section>
+
+  <!-- ══ 区块 4：任务看板 ══ -->
+  <section class="card">
+    <h2>任务看板 <span class="count" id="taskCount"></span></h2>
+    <div class="board-toolbar">
+      <label for="deptFilter">按部门筛选</label>
+      <select class="dept-filter" id="deptFilter"></select>
+    </div>
+    <form class="task-form" id="taskForm">
+      <input id="taskTitle" type="text" placeholder="任务标题（必填）" maxlength="100" autocomplete="off">
+      <select id="taskDept"></select>
+      <input id="taskOwner" type="text" placeholder="负责人" maxlength="20" autocomplete="off">
+      <input id="taskDue" type="date">
+      <button class="btn btn-accent" type="submit" id="taskSubmit">添加任务</button>
+    </form>
+    <p class="hint" id="taskFormHint" hidden></p>
+    <div class="board" id="board" hidden>
+      <div class="board-col">
+        <h3>待办 <span class="count" id="cntTodo"></span></h3>
+        <ul class="task-list" id="colTodo"></ul>
+        <div class="col-empty" id="colTodoEmpty" hidden>暂无任务</div>
+      </div>
+      <div class="board-col">
+        <h3>进行中 <span class="count" id="cntDoing"></span></h3>
+        <ul class="task-list" id="colDoing"></ul>
+        <div class="col-empty" id="colDoingEmpty" hidden>暂无任务</div>
+      </div>
+      <div class="board-col">
+        <h3>已完成 <span class="count" id="cntDone"></span></h3>
+        <ul class="task-list" id="colDone"></ul>
+        <div class="col-empty" id="colDoneEmpty" hidden>暂无任务</div>
+      </div>
+    </div>
+    <div class="empty" id="boardEmpty" hidden>还没有任务。创建部门后，在上方表单添加第一条任务吧</div>
+  </section>
+
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var api = window.suiseek;
+
+  /* ══ JS 区块 0：元素索引与全局状态 ══ */
+  function $(id) { return document.getElementById(id); }
+  var statusBar     = $('statusBar');
+  var statusText    = $('statusText');
+  var statusAction  = $('statusAction');
+
+  var statDepts   = $('statDepts');
+  var statTasks   = $('statTasks');
+  var statRate    = $('statRate');
+  var statOverdue = $('statOverdue');
+
+  var deptForm    = $('deptForm');
+  var deptName    = $('deptName');
+  var deptOwner   = $('deptOwner');
+  var deptMembers = $('deptMembers');
+  var deptList    = $('deptList');
+  var deptEmpty   = $('deptEmpty');
+  var deptCount   = $('deptCount');
+
+  var deptFilter  = $('deptFilter');
+  var taskForm    = $('taskForm');
+  var taskTitle   = $('taskTitle');
+  var taskDept    = $('taskDept');
+  var taskOwner   = $('taskOwner');
+  var taskDue     = $('taskDue');
+  var taskSubmit  = $('taskSubmit');
+  var taskFormHint = $('taskFormHint');
+  var board       = $('board');
+  var boardEmpty  = $('boardEmpty');
+  var taskCount   = $('taskCount');
+
+  var colEls = {
+    todo:  { list: $('colTodo'),  empty: $('colTodoEmpty'),  cnt: $('cntTodo') },
+    doing: { list: $('colDoing'), empty: $('colDoingEmpty'), cnt: $('cntDoing') },
+    done:  { list: $('colDone'),  empty: $('colDoneEmpty'),  cnt: $('cntDone') }
+  };
+
+  var POLL_INTERVAL_MS = 2000;
+  var POLL_TIMEOUT_MS  = 5 * 60 * 1000;
+
+  /* 默认部门只建卡片骨架，不带任何虚构的任务或成员数据 */
+  function makeId() {
+    return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+  }
+
+  function defaultData() {
+    return {
+      depts: ['产品', '研发', '运营', '财务'].map(function (name) {
+        return { id: makeId(), name: name, owner: '', members: 0 };
+      }),
+      tasks: [],
+      filterDept: '',
+      analysis: {}   /* deptId -> 上次分析结果 {jobId, status, text} */
+    };
+  }
+
+  var data = defaultData();
+  var statusHideTimer = null;
+  /* 每个部门一个运行时状态：{jobId, timer, startedAt, running} */
+  var agentState = {};
+
+  /* ══ JS 区块 1：状态提示条 ══ */
+  function showStatus(kind, text, action) {
+    clearTimeout(statusHideTimer);
+    statusBar.className = 'status-bar ' + kind;
+    statusBar.hidden = false;
+    statusText.textContent = text;
+    if (action) {
+      statusAction.hidden = false;
+      statusAction.textContent = action.label;
+      statusAction.onclick = action.fn;
+    } else {
+      statusAction.hidden = true;
+      statusAction.onclick = null;
+    }
+  }
+  function hideStatus() { statusBar.hidden = true; }
+  function showSavedAndAutoHide() {
+    showStatus('ok', '已保存');
+    statusHideTimer = setTimeout(hideStatus, 2500);
+  }
+
+  /* ══ JS 区块 2：持久化（load/save + 64KiB + 冲突）══ */
+  function byteLength(str) { return new TextEncoder().encode(str).length; }
+
+  function errorMessage(err) {
+    return String((err && err.message) || err || '未知错误');
+  }
+
+  function isConflictError(err) {
+    var tag = String((err && (err.code || err.name)) || '');
+    var msg = String((err && err.message) || err || '');
+    return /conflict/i.test(tag) || /冲突|已被修改|已被更新/.test(msg);
+  }
+
+  /* 迁移规则：逐字段校验补默认；未识别的旧字段原样保留 */
+  function normalize(value) {
+    var d = (value && typeof value === 'object' && !Array.isArray(value)) ? value : {};
+    var out = {};
+    var k;
+    for (k in d) { if (Object.prototype.hasOwnProperty.call(d, k)) out[k] = d[k]; }
+
+    if (!Array.isArray(out.depts)) out.depts = [];
+    out.depts = out.depts.filter(function (x) { return x && typeof x === 'object'; }).map(function (x) {
+      var y = {};
+      for (var kk in x) { if (Object.prototype.hasOwnProperty.call(x, kk)) y[kk] = x[kk]; }
+      y.id = (typeof y.id === 'string' && y.id) ? y.id : makeId();
+      y.name = (typeof y.name === 'string' && y.name.trim()) ? y.name.trim() : '未命名部门';
+      y.owner = typeof y.owner === 'string' ? y.owner : '';
+      y.members = (typeof y.members === 'number' && isFinite(y.members) && y.members >= 0)
+        ? Math.floor(y.members) : 0;
+      return y;
+    });
+
+    if (!Array.isArray(out.tasks)) out.tasks = [];
+    out.tasks = out.tasks.filter(function (x) { return x && typeof x === 'object'; }).map(function (x) {
+      var y = {};
+      for (var kk in x) { if (Object.prototype.hasOwnProperty.call(x, kk)) y[kk] = x[kk]; }
+      y.id = (typeof y.id === 'string' && y.id) ? y.id : makeId();
+      y.title = (typeof y.title === 'string' && y.title.trim()) ? y.title.trim() : '未命名任务';
+      y.deptId = typeof y.deptId === 'string' ? y.deptId : '';
+      y.owner = typeof y.owner === 'string' ? y.owner : '';
+      y.due = /^\d{4}-\d{2}-\d{2}$/.test(y.due || '') ? y.due : '';
+      y.status = (y.status === 'doing' || y.status === 'done') ? y.status : 'todo';
+      if (typeof y.createdAt !== 'number') y.createdAt = Date.now();
+      return y;
+    });
+
+    /* 任务指向已不存在的部门时，清空引用但不删任务 */
+    var deptIds = {};
+    out.depts.forEach(function (dp) { deptIds[dp.id] = true; });
+    out.tasks.forEach(function (t) { if (!deptIds[t.deptId]) t.deptId = ''; });
+
+    out.filterDept = typeof out.filterDept === 'string' ? out.filterDept : '';
+    if (out.filterDept && !deptIds[out.filterDept]) out.filterDept = '';
+
+    if (!out.analysis || typeof out.analysis !== 'object' || Array.isArray(out.analysis)) {
+      out.analysis = {};
+    }
+    return out;
+  }
+
+  function persist() {
+    if (!api || typeof api.save !== 'function') {
+      showStatus('error', '宿主接口不可用，无法保存');
+      return;
+    }
+    var json = JSON.stringify(data);
+    var bytes = byteLength(json);
+    if (bytes > 64 * 1024) {
+      showStatus('error', '数据已达 ' + Math.ceil(bytes / 1024) + 'KiB，超过 64KiB 上限，请先删减内容');
+      return;
+    }
+    api.save(data).then(function () {
+      showSavedAndAutoHide();
+    }).catch(function (err) {
+      if (isConflictError(err)) {
+        showStatus('warn', '保存冲突：服务器数据已变化', { label: '刷新', fn: reloadFromServer });
+      } else {
+        showStatus('error', '保存失败：' + errorMessage(err));
+      }
+    });
+  }
+
+  function reloadFromServer() {
+    try {
+      data = normalize(api.load());
+      renderAll();
+      showStatus('ok', '已加载服务器最新数据');
+      statusHideTimer = setTimeout(hideStatus, 2500);
+    } catch (err) {
+      showStatus('error', '刷新失败：' + errorMessage(err));
+    }
+  }
+
+  /* ══ JS 区块 3：工具函数 ══ */
+  function todayStr() {
+    var d = new Date();
+    var m = d.getMonth() + 1, day = d.getDate();
+    return d.getFullYear() + '-' + (m < 10 ? '0' : '') + m + '-' + (day < 10 ? '0' : '') + day;
+  }
+
+  function isOverdue(task) {
+    return task.status !== 'done' && task.due && task.due < todayStr();
+  }
+
+  function deptById(id) {
+    for (var i = 0; i < data.depts.length; i++) {
+      if (data.depts[i].id === id) return data.depts[i];
+    }
+    return null;
+  }
+
+  function deptName(id) {
+    var d = deptById(id);
+    return d ? d.name : '';
+  }
+
+  function tasksOf(deptId) {
+    return data.tasks.filter(function (t) { return t.deptId === deptId; });
+  }
+
+  function el(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = text; /* 一律 textContent */
+    return node;
+  }
+
+  /* ══ JS 区块 4：总览统计 ══ */
+  function renderStats() {
+    var total = data.tasks.length;
+    var done = data.tasks.filter(function (t) { return t.status === 'done'; }).length;
+    var overdue = data.tasks.filter(isOverdue).length;
+    statDepts.textContent = String(data.depts.length);
+    statTasks.textContent = String(total);
+    statRate.textContent = total ? Math.round(done / total * 100) + '%' : '—';
+    statOverdue.textContent = String(overdue);
+  }
+
+  /* ══ JS 区块 5：部门区 ══ */
+  function renderDeptSelects() {
+    /* 看板筛选下拉 */
+    deptFilter.textContent = '';
+    var all = el('option', null, '全部部门');
+    all.value = '';
+    deptFilter.appendChild(all);
+    data.depts.forEach(function (dp) {
+      var opt = el('option', null, dp.name);
+      opt.value = dp.id;
+      deptFilter.appendChild(opt);
+    });
+    if (data.depts.length) deptFilter.value = data.filterDept || '';
+    deptFilter.disabled = data.depts.length === 0;
+
+    /* 新增任务表单的部门下拉 */
+    taskDept.textContent = '';
+    if (data.depts.length) {
+      data.depts.forEach(function (dp) {
+        var opt = el('option', null, dp.name);
+        opt.value = dp.id;
+        taskDept.appendChild(opt);
+      });
+      taskDept.disabled = false;
+      taskSubmit.disabled = false;
+      taskFormHint.hidden = true;
+    } else {
+      taskDept.appendChild(el('option', null, '先创建部门'));
+      taskDept.disabled = true;
+      taskSubmit.disabled = true;
+      taskFormHint.textContent = '还没有部门，请先在「部门」区块创建，再添加任务。';
+      taskFormHint.hidden = false;
+    }
+  }
+
+  function renderDepts() {
+    deptList.textContent = '';
+    var has = data.depts.length > 0;
+    deptList.hidden = !has;
+    deptEmpty.hidden = has;
+    deptCount.textContent = has ? '（' + data.depts.length + '）' : '';
+
+    data.depts.forEach(function (dp) {
+      var card = el('div', 'dept-card');
+
+      card.appendChild(el('h3', null, dp.name));
+      card.appendChild(el('div', 'dept-meta',
+        '负责人：' + (dp.owner || '未设置') + ' · 成员：' + dp.members));
+
+      var ts = tasksOf(dp.id);
+      var done = ts.filter(function (t) { return t.status === 'done'; }).length;
+      var pct = ts.length ? Math.round(done / ts.length * 100) : 0;
+      var bar = el('div', 'bar');
+      var fill = el('div', 'bar-fill');
+      fill.style.width = pct + '%';
+      bar.appendChild(fill);
+      card.appendChild(bar);
+      card.appendChild(el('div', 'dept-prog-text',
+        '任务进度：' + done + ' / ' + ts.length + ' 完成（' + pct + '%）'));
+
+      var actions = el('div', 'dept-actions');
+      var runBtn = el('button', 'btn btn-sm btn-accent', '让小 s 分析');
+      runBtn.type = 'button';
+      runBtn.setAttribute('data-run', dp.id);
+      var stopBtn = el('button', 'btn btn-sm', '停止');
+      stopBtn.type = 'button';
+      stopBtn.setAttribute('data-stop', dp.id);
+      actions.appendChild(runBtn);
+      actions.appendChild(stopBtn);
+      card.appendChild(actions);
+
+      var statusLine = el('p', 'dept-agent-status');
+      statusLine.setAttribute('data-status', dp.id);
+      card.appendChild(statusLine);
+      var resultBox = el('div', 'dept-agent-result');
+      resultBox.hidden = true;
+      resultBox.setAttribute('data-result', dp.id);
+      card.appendChild(resultBox);
+
+      deptList.appendChild(card);
+      syncDeptAgentUI(dp.id);
+      /* 恢复上次保存的分析结果 */
+      var rec = data.analysis[dp.id];
+      if (rec) {
+        if (rec.status === 'succeeded' && rec.text) {
+          setDeptAgentResult(dp.id, rec.text);
+          setDeptAgentStatus(dp.id, 'ok', '上次分析已完成');
+        } else if (rec.status === 'running') {
+          setDeptAgentStatus(dp.id, '', '上次发起的分析待确认…');
+        }
+      }
+    });
+  }
+
+  function syncDeptAgentUI(deptId) {
+    var st = agentState[deptId] || (agentState[deptId] = {});
+    var runBtn = deptList.querySelector('button[data-run="' + deptId + '"]');
+    var stopBtn = deptList.querySelector('button[data-stop="' + deptId + '"]');
+    if (runBtn) runBtn.disabled = !!st.running;
+    if (stopBtn) stopBtn.disabled = !st.running;
+  }
+
+  deptForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var name = deptName.value.trim();
+    if (!name) {
+      showStatus('warn', '请填写部门名称');
+      deptName.focus();
+      return;
+    }
+    var dup = data.depts.some(function (d) { return d.name === name; });
+    if (dup) {
+      showStatus('warn', '已存在同名部门：' + name);
+      return;
+    }
+    var members = parseInt(deptMembers.value, 10);
+    data.depts.push({
+      id: makeId(),
+      name: name,
+      owner: deptOwner.value.trim(),
+      members: (isFinite(members) && members > 0) ? Math.min(members, 9999) : 0
+    });
+    deptForm.reset();
+    renderAll();
+    persist();
+  });
+
+  /* 部门卡片事件委托：让小 s 分析 / 停止 */
+  deptList.addEventListener('click', function (e) {
+    var runBtn = e.target.closest ? e.target.closest('button[data-run]') : null;
+    var stopBtn = e.target.closest ? e.target.closest('button[data-stop]') : null;
+    if (runBtn) { runDeptAnalysis(runBtn.getAttribute('data-run')); return; }
+    if (stopBtn) { stopDeptAnalysis(stopBtn.getAttribute('data-stop')); }
+  });
+
+  /* ══ JS 区块 6：让小 s 分析（agent.run + 2 秒轮询 + 5 分钟超时 + 停止）══ */
+  function makeRequestId() {
+    return 'req-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+  }
+
+  function setDeptAgentStatus(deptId, kind, text) {
+    var st = agentState[deptId] || (agentState[deptId] = {});
+    st.statusKind = kind;
+    st.statusText = text;
+    var line = deptList.querySelector('[data-status="' + deptId + '"]');
+    if (line) {
+      line.className = 'dept-agent-status' + (kind ? ' ' + kind : '');
+      line.textContent = text;
+    }
+  }
+
+  function setDeptAgentResult(deptId, text) {
+    var box = deptList.querySelector('[data-result="' + deptId + '"]');
+    if (!box) return;
+    box.textContent = text;
+    box.hidden = !text;
+  }
+
+  function buildDeptPrompt(dp) {
+    return '请分析「' + dp.name + '」部门当前的任务情况：总结整体进展，指出重点风险和下一步建议。';
+  }
+
+  function buildDeptContext(dp) {
+    var ts = tasksOf(dp.id);
+    var lines = ts.map(function (t) {
+      return t.title + '（' +
+        (t.status === 'todo' ? '待办' : t.status === 'doing' ? '进行中' : '已完成') +
+        (t.owner ? '，负责人 ' + t.owner : '') +
+        (t.due ? '，截止 ' + t.due : '') + '）';
+    });
+    var summary = [
+      '部门：' + dp.name,
+      '负责人：' + (dp.owner || '未设置') + '，成员数：' + dp.members,
+      '任务共 ' + ts.length + ' 条：',
+      lines.length ? lines.join('\n') : '（暂无任务）'
+    ].join('\n');
+    return summary.slice(0, 12000);
+  }
+
+  function runDeptAnalysis(deptId) {
+    var dp = deptById(deptId);
+    if (!dp) return;
+    if (!api || !api.agent || typeof api.agent.run !== 'function') {
+      setDeptAgentStatus(deptId, 'error', '宿主 agent 接口不可用');
+      return;
+    }
+    var st = agentState[deptId] || (agentState[deptId] = {});
+    if (st.running) return;
+    st.jobId = null;
+    setDeptAgentResult(deptId, '');
+    setDeptAgentStatus(deptId, '', '正在启动分析…');
+    st.running = true;
+    syncDeptAgentUI(deptId);
+
+    api.agent.run({
+      prompt: buildDeptPrompt(dp),
+      context: buildDeptContext(dp),
+      requestId: makeRequestId()
+    }).then(function (job) {
+      var id = job && (job.id || job.taskId);
+      if (!id) throw new Error('agent.run 未返回任务 id');
+      st.jobId = id;
+      st.startedAt = Date.now();
+      data.analysis[deptId] = { jobId: id, status: 'running', text: '' };
+      setDeptAgentStatus(deptId, '', '分析中…');
+      persist();
+      scheduleDeptPoll(deptId);
+    }).catch(function (err) {
+      st.running = false;
+      syncDeptAgentUI(deptId);
+      if (isPermissionDenied(err)) {
+        setDeptAgentStatus(deptId, 'warn', '你拒绝了本次授权，未发起分析。可再次点击「让小 s 分析」重试。');
+      } else {
+        setDeptAgentStatus(deptId, 'error', '启动失败：' + errorMessage(err));
+      }
+    });
+  }
+
+  function isPermissionDenied(err) {
+    var tag = String((err && (err.code || err.name)) || '');
+    var msg = String((err && err.message) || err || '');
+    return /denied|reject|forbidden|permission|unauthorized/i.test(tag) ||
+           /拒绝|授权|未授权/.test(msg);
+  }
+
+  function scheduleDeptPoll(deptId) {
+    var st = agentState[deptId];
+    clearTimeout(st.timer);
+    st.timer = setTimeout(function () { pollDeptOnce(deptId); }, POLL_INTERVAL_MS);
+  }
+
+  function pollDeptOnce(deptId) {
+    var st = agentState[deptId];
+    if (!st || !st.jobId) return;
+    api.agent.status(st.jobId).then(function (s) {
+      var state = s && s.status;
+      if (state === 'succeeded') {
+        finishDeptTask(deptId);
+        var text = s.answer || '（分析完成，但没有返回内容）';
+        setDeptAgentResult(deptId, text);
+        setDeptAgentStatus(deptId, 'ok', '分析完成');
+        data.analysis[deptId] = { jobId: st.jobId, status: 'succeeded', text: text };
+        persist();
+        return;
+      }
+      if (state === 'failed') {
+        finishDeptTask(deptId);
+        setDeptAgentStatus(deptId, 'error', '分析失败：' + (s.error || '未知错误'));
+        data.analysis[deptId] = { jobId: st.jobId, status: 'failed', text: '' };
+        persist();
+        return;
+      }
+      if (state === 'cancelled') {
+        finishDeptTask(deptId);
+        setDeptAgentStatus(deptId, '', '任务已取消');
+        data.analysis[deptId] = { jobId: st.jobId, status: 'cancelled', text: '' };
+        persist();
+        return;
+      }
+      if (Date.now() - st.startedAt > POLL_TIMEOUT_MS) {
+        clearTimeout(st.timer);
+        st.timer = null;
+        /* 超时：保留任务 id，停止按钮仍可用 */
+        setDeptAgentStatus(deptId, 'warn',
+          '已轮询 5 分钟仍未完成。任务可能仍在后台运行，可点「停止」取消。');
+        return;
+      }
+      scheduleDeptPoll(deptId);
+    }).catch(function (err) {
+      finishDeptTask(deptId);
+      setDeptAgentStatus(deptId, 'error', '查询任务状态失败：' + errorMessage(err));
+    });
+  }
+
+  function finishDeptTask(deptId) {
+    var st = agentState[deptId];
+    if (!st) return;
+    clearTimeout(st.timer);
+    st.timer = null;
+    st.jobId = null;
+    st.running = false;
+    syncDeptAgentUI(deptId);
+  }
+
+  function stopDeptAnalysis(deptId) {
+    var st = agentState[deptId];
+    if (!st || !st.jobId) return;
+    var stopBtn = deptList.querySelector('button[data-stop="' + deptId + '"]');
+    if (stopBtn) stopBtn.disabled = true;
+    var id = st.jobId;
+    var done = function () {
+      if (st.jobId === id) finishDeptTask(deptId);
+      setDeptAgentStatus(deptId, '', '已停止');
+    };
+    if (api.agent.stop) {
+      api.agent.stop(id).then(done).catch(done);
+    } else {
+      done();
+    }
+  }
+
+  /* ══ JS 区块 7：任务看板（新增/流转/删除/筛选 + 渲染）══ */
+  var NEXT = { todo: 'doing', doing: 'done' };
+  var PREV = { doing: 'todo', done: 'doing' };
+  var LABEL = { todo: '待办', doing: '进行中', done: '已完成' };
+
+  function visibleTasks() {
+    if (!data.filterDept) return data.tasks;
+    return data.tasks.filter(function (t) { return t.deptId === data.filterDept; });
+  }
+
+  function renderBoard() {
+    var all = data.tasks;
+    board.hidden = false;
+    boardEmpty.hidden = all.length > 0;
+    if (!all.length) {
+      taskCount.textContent = '';
+      return;
+    }
+
+    var vis = visibleTasks();
+    taskCount.textContent = '（' + vis.length + (data.filterDept ? ' / 共 ' + all.length : '') + '）';
+
+    ['todo', 'doing', 'done'].forEach(function (key) {
+      var col = colEls[key];
+      var items = vis.filter(function (t) { return t.status === key; });
+      col.list.textContent = '';
+      col.cnt.textContent = items.length ? '（' + items.length + '）' : '';
+      col.empty.hidden = items.length > 0;
+      items.forEach(function (t) {
+        var li = el('li', 'task-item');
+        li.appendChild(el('div', 'task-title', t.title));
+
+        var dn = deptName(t.deptId);
+        var textParts = [];
+        if (dn) textParts.push(dn);
+        if (t.owner) textParts.push('负责人：' + t.owner);
+        if (t.due) textParts.push('截止 ' + t.due);
+        var meta = el('div', 'task-meta');
+        if (textParts.length) meta.appendChild(el('span', null, textParts.join(' · ')));
+        if (t.due && isOverdue(t)) {
+          meta.appendChild(el('span', 'task-due overdue', ' · 已逾期'));
+        }
+        if (meta.childNodes.length) li.appendChild(meta);
+
+        var actions = el('div', 'task-actions');
+        if (PREV[t.status]) {
+          var back = el('button', 'btn btn-sm', '退回' + LABEL[PREV[t.status]]);
+          back.type = 'button';
+          back.setAttribute('data-back', t.id);
+          actions.appendChild(back);
+        }
+        if (NEXT[t.status]) {
+          var next = el('button', 'btn btn-sm btn-accent', '移到' + LABEL[NEXT[t.status]]);
+          next.type = 'button';
+          next.setAttribute('data-next', t.id);
+          actions.appendChild(next);
+        }
+        var del = el('button', 'btn btn-sm btn-del', '删除');
+        del.type = 'button';
+        del.setAttribute('data-del', t.id);
+        actions.appendChild(del);
+        li.appendChild(actions);
+        col.list.appendChild(li);
+      });
+    });
+  }
+
+  taskForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (!data.depts.length) {
+      showStatus('warn', '请先创建部门，再添加任务');
+      return;
+    }
+    if (taskSubmit.disabled) {
+      showStatus('warn', '请先创建部门，再添加任务');
+      return;
+    }
+    var title = taskTitle.value.trim();
+    if (!title) { showStatus('warn', '请填写任务标题'); taskTitle.focus(); return; }
+    var deptId = taskDept.value;
+    if (!deptById(deptId)) { showStatus('warn', '请选择任务所属部门'); return; }
+    var due = taskDue.value;
+    if (due && !/^\d{4}-\d{2}-\d{2}$/.test(due)) {
+      showStatus('warn', '截止日期格式不正确');
+      return;
+    }
+    data.tasks.push({
+      id: makeId(),
+      title: title,
+      deptId: deptId,
+      owner: taskOwner.value.trim(),
+      due: due,
+      status: 'todo',
+      createdAt: Date.now()
+    });
+    taskTitle.value = '';
+    taskOwner.value = '';
+    taskDue.value = '';
+    renderAll();
+    persist();
+  });
+
+  board.addEventListener('click', function (e) {
+    var nextBtn = e.target.closest ? e.target.closest('button[data-next]') : null;
+    var backBtn = e.target.closest ? e.target.closest('button[data-back]') : null;
+    var delBtn  = e.target.closest ? e.target.closest('button[data-del]') : null;
+    var id;
+    if (nextBtn) {
+      id = nextBtn.getAttribute('data-next');
+      moveTask(id, NEXT);
+    } else if (backBtn) {
+      id = backBtn.getAttribute('data-back');
+      moveTask(id, PREV);
+    } else if (delBtn) {
+      id = delBtn.getAttribute('data-del');
+      data.tasks = data.tasks.filter(function (t) { return t.id !== id; });
+      renderAll();
+      persist();
+    }
+  });
+
+  function moveTask(id, map) {
+    var t = null;
+    for (var i = 0; i < data.tasks.length; i++) {
+      if (data.tasks[i].id === id) { t = data.tasks[i]; break; }
+    }
+    if (!t || !map[t.status]) return;
+    t.status = map[t.status];
+    renderAll();
+    persist();
+  }
+
+  deptFilter.addEventListener('change', function () {
+    data.filterDept = deptFilter.value;
+    renderBoard();
+    persist();
+  });
+
+  /* ══ JS 区块 8：整体渲染、恢复与启动 ══ */
+  function renderAll() {
+    renderStats();
+    renderDeptSelects();
+    renderDepts();
+    renderBoard();
+  }
+
+  function restoreAnalysis() {
+    /* 页面重开：用 agent.list() 恢复本版本最近的页面任务 */
+    if (!api || !api.agent || typeof api.agent.list !== 'function') return;
+    api.agent.list().then(function (jobs) {
+      if (!Array.isArray(jobs)) return;
+      data.depts.forEach(function (dp) {
+        var rec = data.analysis[dp.id];
+        if (!rec || rec.status !== 'running' || !rec.jobId) return;
+        var job = null;
+        for (var i = 0; i < jobs.length; i++) {
+          if (jobs[i] && jobs[i].id === rec.jobId) { job = jobs[i]; break; }
+        }
+        var st = agentState[dp.id] || (agentState[dp.id] = {});
+        if (!job) {
+          setDeptAgentStatus(dp.id, 'warn', '上次的分析任务已不在列表中，可重新发起分析');
+          return;
+        }
+        var js = job.status;
+        if (js === 'succeeded') {
+          var text = job.answer || '（分析完成，但没有返回内容）';
+          setDeptAgentResult(dp.id, text);
+          setDeptAgentStatus(dp.id, 'ok', '分析完成');
+          rec.status = 'succeeded'; rec.text = text;
+        } else if (js === 'failed') {
+          setDeptAgentStatus(dp.id, 'error', '分析失败：' + (job.error || '未知错误'));
+          rec.status = 'failed';
+        } else if (js === 'cancelled') {
+          setDeptAgentStatus(dp.id, '', '任务已取消');
+          rec.status = 'cancelled';
+        } else {
+          /* 仍在后台运行：恢复轮询 */
+          st.jobId = rec.jobId;
+          st.running = true;
+          st.startedAt = Date.now();
+          setDeptAgentStatus(dp.id, '', '上次发起的分析仍在进行中…');
+          syncDeptAgentUI(dp.id);
+          scheduleDeptPoll(dp.id);
+        }
+      });
+    }).catch(function () {
+      /* list 失败不影响页面主功能，静默跳过 */
+    });
+  }
+
+  function init() {
+    if (!api || typeof api.load !== 'function') {
+      showStatus('error', '宿主未注入 window.suiseek，无法加载数据');
+      taskSubmit.disabled = true;
+      return;
+    }
+    try {
+      data = normalize(api.load()); /* 同步读取；首次为 null → 默认四个部门骨架 */
+    } catch (err) {
+      data = defaultData();
+      showStatus('error', '读取服务端数据失败：' + errorMessage(err));
+    }
+    renderAll();
+    restoreAnalysis();
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
